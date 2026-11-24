@@ -74,7 +74,7 @@ ELF      := $(BUILD_DIR)/firmware.elf
 BIN      := $(BUILD_DIR)/firmware.bin
 HEX      := $(BUILD_DIR)/firmware.hex
 
-.PHONY: all sim sim_soc sim_firmware sim_vcs_uvm verdi sim_interconnect sim_cpu_adapter sim_aes sim_dma sim_watchdog firmware basic_firmware sim_basic_c lint clean
+.PHONY: all sim sim_soc sim_firmware sim_vcs_uvm verdi sim_interconnect sim_cpu_adapter sim_aes sim_dma sim_watchdog sim_uart sim_uart_c firmware basic_firmware uart_firmware sim_basic_c lint clean
 
 all: firmware sim_firmware
 
@@ -90,6 +90,25 @@ BASIC_HEX     := $(BUILD_DIR)/basic_test.hex
 
 basic_firmware: $(BASIC_HEX)
 	@echo ">>> Basic C test firmware compilation complete: $(BASIC_HEX)"
+
+# ---- External UART C Test Application Compilation ---------------------------
+UART_C_SRCS_SW := $(SW_DIR)/startup/startup.S $(SW_DIR)/application/uart_c_test.c
+UART_C_ELF     := $(BUILD_DIR)/uart_c_test.elf
+UART_C_BIN     := $(BUILD_DIR)/uart_c_test.bin
+UART_C_HEX     := $(BUILD_DIR)/uart_c_test.hex
+
+uart_firmware: $(UART_C_HEX)
+	@echo ">>> External UART C test firmware compilation complete: $(UART_C_HEX)"
+
+$(UART_C_ELF): $(UART_C_SRCS_SW) | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -T$(LDSCRIPT) $(UART_C_SRCS_SW) -o $@
+	$(OBJDUMP) -D -S $@ > $(BUILD_DIR)/uart_c_test.dis
+
+$(UART_C_BIN): $(UART_C_ELF)
+	$(OBJCOPY) -O binary $< $@
+
+$(UART_C_HEX): $(UART_C_BIN)
+	python3 $(SCRIPTS_DIR)/bin2hex.py $< $@
 
 $(BASIC_ELF): $(BASIC_SRCS_SW) | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -T$(LDSCRIPT) $(BASIC_SRCS_SW) -o $@
@@ -140,6 +159,11 @@ sim_watchdog: | $(BUILD_DIR)
 	    $(RTL_DIR)/peripherals/watchdog.v $(RTL_DIR)/security/aes.v $(RTL_DIR)/dma/dma.v $(TB_DIR)/ip/tb_watchdog.sv
 	cd $(BUILD_DIR) && vvp sim_watchdog
 
+sim_uart: | $(BUILD_DIR)
+	iverilog -g2012 -Wall $(INC_DIRS) -o $(BUILD_DIR)/sim_uart \
+	    $(RTL_DIR)/peripherals/uart.v $(TB_DIR)/ip/tb_uart.sv
+	cd $(BUILD_DIR) && vvp sim_uart
+
 # ---- SoC Top Hardware Testbench Simulation ----------------------------------
 sim_soc: | $(BUILD_DIR)
 	iverilog -g2012 -Wall $(INC_DIRS) -o $(BUILD_DIR)/sim_soc_top \
@@ -157,6 +181,12 @@ sim_basic_c: basic_firmware | $(BUILD_DIR)
 	iverilog -g2012 -Wall $(INC_DIRS) -f filelist.f \
 	    $(TB_DIR)/soc/tb_basic_c_test.sv -o $(BUILD_DIR)/sim_basic_c
 	vvp $(BUILD_DIR)/sim_basic_c
+
+# ---- External UART C Test Simulation ----------------------------------------
+sim_uart_c: uart_firmware | $(BUILD_DIR)
+	iverilog -g2012 -Wall $(INC_DIRS) -f filelist.f \
+	    $(TB_DIR)/soc/tb_uart_c_test.sv -o $(BUILD_DIR)/sim_uart_c
+	vvp $(BUILD_DIR)/sim_uart_c
 
 # ---- Synopsys VCS UVM Simulation --------------------------------------------
 sim_vcs_uvm:
