@@ -16,6 +16,7 @@ interface gpio_if (
     logic [7:0] gpio_oe;
     logic       gpio_irq;
 
+`ifndef ICARUS
     // Driver Clocking Block
     clocking drv_cb @(posedge clk);
         default input #1step output #1ns;
@@ -31,6 +32,7 @@ interface gpio_if (
 
     modport driver  (clocking drv_cb, input clk, rst);
     modport monitor (clocking mon_cb, input clk, rst);
+`endif
 
 endinterface : gpio_if
 

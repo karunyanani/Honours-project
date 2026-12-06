@@ -74,7 +74,7 @@ ELF      := $(BUILD_DIR)/firmware.elf
 BIN      := $(BUILD_DIR)/firmware.bin
 HEX      := $(BUILD_DIR)/firmware.hex
 
-.PHONY: all sim sim_soc sim_firmware sim_vcs_uvm verdi sim_interconnect sim_cpu_adapter sim_aes sim_dma sim_watchdog sim_uart sim_uart_c firmware basic_firmware uart_firmware sim_basic_c lint clean
+.PHONY: all sim sim_soc sim_firmware sim_vcs_uvm verdi sim_interconnect sim_cpu_adapter sim_aes sim_dma sim_watchdog sim_uart sim_uart_c sim_gpio_vip_poll firmware basic_firmware uart_firmware gpio_vip_poll_firmware sim_basic_c lint clean
 
 all: firmware sim_firmware
 
@@ -108,6 +108,25 @@ $(UART_C_BIN): $(UART_C_ELF)
 	$(OBJCOPY) -O binary $< $@
 
 $(UART_C_HEX): $(UART_C_BIN)
+	python3 $(SCRIPTS_DIR)/bin2hex.py $< $@
+
+# ---- External GPIO VIP + C Polling Test Application Compilation -------------
+GPIO_VIP_SRCS_SW := $(SW_DIR)/startup/startup.S $(SW_DIR)/application/gpio_vip_poll_test.c
+GPIO_VIP_ELF     := $(BUILD_DIR)/gpio_vip_poll_test.elf
+GPIO_VIP_BIN     := $(BUILD_DIR)/gpio_vip_poll_test.bin
+GPIO_VIP_HEX     := $(BUILD_DIR)/gpio_vip_poll_test.hex
+
+gpio_vip_poll_firmware: $(GPIO_VIP_HEX)
+	@echo ">>> GPIO VIP C-poll firmware compilation complete: $(GPIO_VIP_HEX)"
+
+$(GPIO_VIP_ELF): $(GPIO_VIP_SRCS_SW) | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -T$(LDSCRIPT) $(GPIO_VIP_SRCS_SW) -o $@
+	$(OBJDUMP) -D -S $@ > $(BUILD_DIR)/gpio_vip_poll_test.dis
+
+$(GPIO_VIP_BIN): $(GPIO_VIP_ELF)
+	$(OBJCOPY) -O binary $< $@
+
+$(GPIO_VIP_HEX): $(GPIO_VIP_BIN)
 	python3 $(SCRIPTS_DIR)/bin2hex.py $< $@
 
 $(BASIC_ELF): $(BASIC_SRCS_SW) | $(BUILD_DIR)
@@ -187,6 +206,14 @@ sim_uart_c: uart_firmware | $(BUILD_DIR)
 	iverilog -g2012 -Wall $(INC_DIRS) -f filelist.f \
 	    $(TB_DIR)/soc/tb_uart_c_test.sv -o $(BUILD_DIR)/sim_uart_c
 	vvp $(BUILD_DIR)/sim_uart_c
+
+# ---- External GPIO VIP ("735-017") + Parallel C Register Polling Test -------
+sim_gpio_vip_poll: gpio_vip_poll_firmware | $(BUILD_DIR)
+	iverilog -g2012 -DICARUS -Wall $(INC_DIRS) -f filelist.f \
+	    $(UVM_DIR)/if/clk_rst_if.sv $(UVM_DIR)/if/gpio_if.sv \
+	    $(UVM_DIR)/if/axi_if.sv $(UVM_DIR)/if/uart_if.sv \
+	    $(TB_DIR)/soc/tb_gpio_vip_c_poll.sv -o $(BUILD_DIR)/sim_gpio_vip_poll
+	vvp $(BUILD_DIR)/sim_gpio_vip_poll
 
 # ---- Synopsys VCS UVM Simulation --------------------------------------------
 sim_vcs_uvm:

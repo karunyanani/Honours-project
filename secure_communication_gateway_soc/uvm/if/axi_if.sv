@@ -61,6 +61,7 @@ interface axi_if #(
     logic                  rvalid;
     logic                  rready;
 
+`ifndef ICARUS
     // Master Clocking Block
     clocking m_cb @(posedge clk);
         default input #1step output #1ns;
@@ -88,6 +89,7 @@ interface axi_if #(
 
     modport master (clocking m_cb, input clk, rst);
     modport monitor (clocking mon_cb, input clk, rst);
+`endif
 
 endinterface : axi_if
 

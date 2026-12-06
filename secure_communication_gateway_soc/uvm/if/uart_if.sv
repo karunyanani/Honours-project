@@ -14,6 +14,7 @@ interface uart_if (
     logic uart_tx; // SoC output -> external receiver input
     logic uart_rx; // External driver output -> SoC input
 
+`ifndef ICARUS
     // Driver Clocking Block (drives uart_rx into SoC)
     clocking drv_cb @(posedge clk);
         default input #1step output #1ns;
@@ -29,6 +30,7 @@ interface uart_if (
 
     modport driver  (clocking drv_cb, input clk, rst);
     modport monitor (clocking mon_cb, input clk, rst);
+`endif
 
 endinterface : uart_if
 
