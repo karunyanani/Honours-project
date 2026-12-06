@@ -25,8 +25,12 @@ secure_communication_gateway_soc/
 │   └── address_map.yaml          # Single authoritative address map
 ├── docs/
 │   ├── FINAL_PROJECT_REPORT.md   # Complete Honours Engineering Final Report
+│   ├── Project steps and specs.pdf # Project steps & technical specs PDF
+│   ├── REGRESSION_REPORT.md      # Consolidated 12-suite (210/210 PASS) report
 │   ├── UVM_TEST_PLAN.md          # Comprehensive UVM Verification Test Plan (All Cases)
 │   ├── UVM_VIP_ARCHITECTURE.md   # UVM Verification IP Architecture & Integration Guide
+│   ├── VIVA_QA_AND_SLIDES.md     # 10-slide presentation outline & examiner Q&A
+│   ├── gpio_vip_c_poll_waveform.png # External VIP "735-017" + CPU C-poll waveform
 │   └── ip_versions.md            # Third-party IP versions & interface specs
 ├── rtl/
 │   ├── interconnect/
@@ -146,7 +150,15 @@ Tool: Icarus Verilog v12.0 / Synopsys VCS — **100% PASS across all 7 testbench
 | `tb/ip/tb_watchdog.sv` | Watchdog Timer | 25 assertions (Quiescent drain, scoped reset, warm-reset retention, W1C) | **25 / 0 PASS** |
 | `tb/soc/tb_soc_top.sv` | Full SoC Hardware | 20 assertions (Power-on state, UART/SPI pads, DMEM, GPIO, Timer) | **20 / 0 PASS** |
 | `tb/soc/tb_soc_firmware.sv` | End-to-End Pipeline | 6 assertions (Sensor injection $\to$ SPI $\to$ DMA0 $\to$ AES $\to$ DMA1 $\to$ UART golden match) | **6 / 0 PASS** |
-| **Total Automated RTL Checks** | **Full System** | **7/7 Testbenches Executed** | **168 / 168 PASS (100%)** |
+| `tb/ip/tb_i2c.sv` | I2C Master IP | 5 assertions (START, 7-bit addr, read/write ACK, STOP) | **5 / 0 PASS** |
+| `tb/ip/tb_uart.sv` | UART Peripheral VIP | 19 assertions (8N1 TX, 16 B FIFO backpressure, baud 4$\to$8, `0x00`/`0xFF`) | **19 / 0 PASS** |
+| `tb/soc/tb_uart_c_test.sv` | External UART C Test | 10 assertions (`uart_c_test.c` vectors `0x55,0xAA,0x00,0xFF,0x12,0x34` + ASCII) | **10 / 0 PASS** |
+| `tb/soc/tb_basic_c_test.sv` | Basic RV32I C Test | 3 assertions (`basic_test.c`: 5/5 C sub-tests — ALU, `fib(10)`, DMEM, GPIO, Timer) | **3 / 0 PASS** |
+| `tb/soc/tb_gpio_vip_c_poll.sv` | External VIP + C Poll | 5 assertions (External `u_gpio_if` `"735-017"` + 14 `u_axi_if` CPU polls to `0x1000_0204`) | **5 / 0 PASS** |
+| **Total Automated RTL & C Checks** | **Full System** | **12/12 Testbenches Executed** (see [`docs/REGRESSION_REPORT.md`](docs/REGRESSION_REPORT.md)) | **210 / 210 PASS (100%)** |
+
+#### Parallel External VIP (`"735-017"`) & CPU C-Test Polling Waveform
+![External GPIO VIP and Parallel CPU C Polling Waveform](docs/gpio_vip_c_poll_waveform.png)
 
 ### 2. Comprehensive UVM 1.2 Verification Suite (`./scripts/run_all_uvm_tests.sh`)
 Standard: IEEE 1800.2 UVM 1.2 / Synopsys VCS & Verdi
@@ -195,6 +207,10 @@ make sim_uvm_dma           # Run UVM DMA test
 make sim_uvm_wdt           # Run UVM Watchdog test
 make sim_uvm_stress        # Run UVM bus stress test
 make sim_firmware          # Run full SoC end-to-end simulation with compiled C firmware
+make sim_basic_c           # Run basic RV32I CPU & peripheral C test
+make sim_uart              # Run standalone UART VIP hardware test
+make sim_uart_c            # Run external UART C testbench
+make sim_gpio_vip_poll     # Run external GPIO VIP ("735-017") + parallel C register polling test
 make sim_soc               # Run hardware integration testbench
 make verdi                 # Launch Synopsys Verdi waveform debugging
 make lint                  # Run RTL synthesizability and linting checks
