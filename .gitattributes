@@ -1,6 +1,7 @@
 # Ensure binary document and image formats are never altered by CRLF conversion
 *.pdf binary
 *.docx binary
+*.pptx binary
 *.png binary
 *.vcd -text
 *.hex text eol=lf
